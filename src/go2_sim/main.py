@@ -15,7 +15,7 @@ import mujoco.viewer
 from go2_sim.lidar import Lidar
 from go2_sim.messages import cloud_message
 from go2_sim.network import Network
-from go2_sim.robot import WORLDS, Robot
+from go2_sim.robot import MOVE_TIMEOUT, WORLDS, Robot
 
 STEPS_PER_STATE = 2  # 250 Hz
 STEPS_PER_FRAME = 16  # about 30 frames a second
@@ -29,9 +29,11 @@ def main() -> None:
     parser.add_argument("--headless", action="store_true", help="no window")
     parser.add_argument("--domain", type=int, default=int(os.environ.get("ROS_DOMAIN_ID", 0)), help="ROS_DOMAIN_ID")
     parser.add_argument("--interface", default="lo", help="network interface; lo keeps it away from real robots")
+    parser.add_argument("--move-timeout", type=float, default=MOVE_TIMEOUT, metavar="SECONDS",
+                        help="how long one Move lasts, as on the real robot; inf: until the next command")
     arguments = parser.parse_args()
 
-    robot = Robot(arguments.world)
+    robot = Robot(arguments.world, arguments.move_timeout)
     network = Network(arguments.domain, arguments.interface)
     window = contextlib.nullcontext() if arguments.headless else mujoco.viewer.launch_passive(robot.model, robot.data)
     with contextlib.suppress(KeyboardInterrupt), window as viewer:

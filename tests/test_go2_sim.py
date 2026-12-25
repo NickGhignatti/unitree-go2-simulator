@@ -1,4 +1,5 @@
 import json
+import math
 
 import numpy as np
 import pytest
@@ -14,51 +15,79 @@ def request(api_id, parameter=""):
     return Request(RequestHeader(RequestIdentity(1, api_id), RequestLease(0), RequestPolicy(0, True)), parameter, [])
 
 
-def run(robot, seconds):
-    while robot.data.time < seconds:
+def run(robot, seconds, command=None):
+    """Average speed (forward, left, turn) over the last half of the run."""
+    end = robot.data.time + seconds
+    speeds = []
+    while robot.data.time < end:
+        if command is not None:
+            robot.move(*command)
         robot.step()
+        speeds.append(robot.velocity())
+    return np.mean(speeds[len(speeds) // 2:], axis=0)
 
 
-def test_robot_stands():
+def test_robot_stands_still():
     robot = Robot("two_rooms")
     run(robot, 5.0)
-    assert robot.data.qpos[2] == pytest.approx(0.32, abs=0.02)
-    assert np.linalg.norm(robot.data.qpos[:2]) < 0.02
-    accelerometer = robot.state(0).imu_state.accelerometer
-    assert accelerometer == pytest.approx([0, 0, 9.81], abs=0.15)
+    assert robot.data.qpos[2] == pytest.approx(0.35, abs=0.02)
+    assert np.linalg.norm(robot.data.qpos[:2]) < 0.05
+    # a tilted body would point the lidar elsewhere than on the real robot
+    assert robot.state(0).imu_state.rpy[:2] == pytest.approx([0, 0], abs=math.radians(2))
+    assert np.linalg.norm(robot.state(0).imu_state.accelerometer) == pytest.approx(9.81, abs=0.05)
 
 
-def test_robot_follows_move_then_stops():
+@pytest.mark.parametrize("command", [(0.15, 0, 0), (0.6, 0, 0), (-0.3, 0, 0), (0, 0.3, 0), (0, 0, 0.3), (0, 0, 1.0)])
+def test_robot_walks_at_the_commanded_speed(command):
+    robot = Robot("two_rooms")
+    assert run(robot, 4.0, command) == pytest.approx(command, abs=0.08)
+
+
+def test_robot_lifts_its_feet():
+    robot = Robot("two_rooms")
+    foot = robot.model.geom("FL").id
+    heights = []
+    while robot.data.time < 2.0:
+        robot.move(0.5, 0.0, 0.0)
+        robot.step()
+        heights.append(robot.data.geom_xpos[foot, 2])
+    assert max(heights) - min(heights) > 0.03
+
+
+def test_move_lasts_one_second_like_on_the_real_robot():
     robot = Robot("two_rooms")
     robot.move(0.5, 0.0, 0.0)
     run(robot, 0.9)
-    assert robot.data.qvel[0] == pytest.approx(0.5, abs=0.05)
-    run(robot, 4.0)
-    assert np.linalg.norm(robot.data.qvel[:2]) < 0.02
+    assert robot.velocity()[0] > 0.3
+    run(robot, 2.0)
+    assert np.abs(robot.velocity()).max() < 0.05
 
 
-def test_robot_turns():
+def test_move_can_last_until_the_next_command():
+    robot = Robot("two_rooms", move_timeout=math.inf)
+    robot.move(0.0, 0.0, 0.5)
+    assert run(robot, 6.0)[2] == pytest.approx(0.5, abs=0.08)
+    robot.move(0.0, 0.0, 0.0)
+    run(robot, 1.5)
+    assert np.abs(robot.velocity()).max() < 0.05
+
+
+def test_wall_stops_the_robot_without_a_fall():
     robot = Robot("two_rooms")
-    robot.move(0.0, 0.0, 0.8)
-    run(robot, 0.9)
-    assert robot.data.qvel[5] == pytest.approx(0.8, abs=0.1)
-
-
-def test_wall_stops_the_robot():
-    robot = Robot("two_rooms")
-    while robot.data.time < 8.0:
-        robot.move(-1.0, 0.0, 0.0)
-        robot.step()
+    run(robot, 8.0, (-1.0, 0.0, 0.0))
     assert -2.0 < robot.data.qpos[0] < -1.3
+    run(robot, 2.0)
+    assert robot.data.qpos[2] > 0.3
 
 
 def test_cloud_lands_on_the_room():
     robot = Robot("two_rooms")
     lidar = l1.Lidar(robot.model, robot.base)
     clouds = []
-    while robot.data.time < 1.0:
+    while robot.data.time < 3.0:
         robot.step()
-        if (cloud := lidar.update(robot.data)) is not None:
+        # the first two seconds are left out: the robot is still settling on its legs
+        if (cloud := lidar.update(robot.data)) is not None and robot.data.time > 2.0:
             clouds.append(cloud[1])
     assert len(clouds) == pytest.approx(l1.CLOUD_HZ, abs=1)
 

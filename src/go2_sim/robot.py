@@ -1,4 +1,4 @@
-"""The Go2's body: stands on its legs and follows the last Move command."""
+"""The Go2's body: walks on its legs and follows the last Move command."""
 
 import math
 from pathlib import Path
@@ -6,61 +6,74 @@ from pathlib import Path
 import mujoco
 import numpy as np
 
+from go2_sim import walking
 from go2_sim.messages import IMUState, SportModeState, TimeSpec
 
 WORLDS = Path(__file__).parent / "worlds"
 
-STAND = np.tile([0.0, 0.8, -1.5], 4)
-STAND_HEIGHT = 0.33
-LEG_STIFFNESS, LEG_DAMPING = 60.0, 3.0
+START_HEIGHT = 0.33
 MAX_SPEED = np.array([1.0, 0.5, 1.5])  # forward m/s, left m/s, turn rad/s
-SPEED_GAIN = 5.0
-MAX_ACCELERATION = np.array([2.0, 2.0, 4.0])
-# not measured on the real robot: how long it keeps walking after its last Move
+# alone, the policy walks slower than asked and ignores slow commands
+CORRECTION_GAIN = 2.0
+MAX_CORRECTION = 0.5
+# Unitree's guide says one Move works for 1 s; not measured on our robot
 MOVE_TIMEOUT = 1.0
 
 
 class Robot:
-    def __init__(self, world: str):
+    def __init__(self, world: str, move_timeout: float = MOVE_TIMEOUT):
         self.model = mujoco.MjModel.from_xml_path(str(WORLDS / f"{world}.xml"))
         self.data = mujoco.MjData(self.model)
         self.base = self.model.body("base_link").id
-        # shortcut: the feet slide and a force moves the body, until a walking policy moves the legs
-        self.model.geom_friction[:] = 0.0
-
         # the motors are listed FR first, the joints FL first
-        motor_joint = self.model.actuator_trnid[:, 0]
-        self._motor_qpos = self.model.jnt_qposadr[motor_joint]
-        self._motor_qvel = self.model.jnt_dofadr[motor_joint]
-        self.data.qpos[2] = STAND_HEIGHT
-        self.data.qpos[self._motor_qpos] = STAND
+        self._motors = np.argsort(self.model.actuator_trnid[:, 0])
+        self.data.qpos[2] = START_HEIGHT
+        self.data.qpos[7:] = walking.STAND
         mujoco.mj_forward(self.model, self.data)
 
-        self._mass = self.model.body_subtreemass[self.base]
-        self._yaw_inertia = self.model.dof_M0[5]
+        self._policy = walking.WalkingPolicy()
+        self._legs = walking.STAND
+        self._next_decision = 0.0
+        self._correction = np.zeros(3)
+        self._move_timeout = move_timeout
         self._command = np.zeros(3)
         self._command_time = -math.inf
 
     def move(self, forward: float, left: float, turn: float) -> None:
-        """Sets the walking speed (m/s, m/s, rad/s). It holds for MOVE_TIMEOUT seconds."""
+        """Sets the walking speed (m/s, m/s, rad/s). It holds for the move timeout."""
         self._command = np.clip([forward, left, turn], -MAX_SPEED, MAX_SPEED)
         self._command_time = self.data.time
 
+    def velocity(self) -> np.ndarray:
+        """Speed forward, left (m/s) and turning left (rad/s)."""
+        rotation = self.data.xmat[self.base].reshape(3, 3)
+        heading = math.atan2(rotation[1, 0], rotation[0, 0])
+        x, y = self.data.qvel[:2]
+        return np.array([math.cos(heading) * x + math.sin(heading) * y,
+                         math.cos(heading) * y - math.sin(heading) * x,
+                         self.data.qvel[5]])
+
     def step(self) -> None:
         data = self.data
-        command = self._command if data.time - self._command_time < MOVE_TIMEOUT else np.zeros(3)
-        rotation = data.xmat[self.base].reshape(3, 3)
-        heading = math.atan2(rotation[1, 0], rotation[0, 0])
-        to_world = np.array([[math.cos(heading), -math.sin(heading)], [math.sin(heading), math.cos(heading)]])
-
-        speed = np.append(to_world.T @ data.qvel[:2], data.qvel[5])
-        acceleration = np.clip(SPEED_GAIN * (command - speed), -MAX_ACCELERATION, MAX_ACCELERATION)
-        data.xfrc_applied[self.base, :2] = self._mass * (to_world @ acceleration[:2])
-        data.xfrc_applied[self.base, 5] = self._yaw_inertia * acceleration[2]
-
-        data.ctrl[:] = (LEG_STIFFNESS * (STAND - data.qpos[self._motor_qpos])
-                        - LEG_DAMPING * data.qvel[self._motor_qvel])
+        if data.time >= self._next_decision:
+            self._next_decision += walking.PERIOD
+            self._decide()
+        data.ctrl[self._motors] = (walking.STIFFNESS * (self._legs - data.qpos[7:])
+                                   - walking.DAMPING * data.qvel[6:])
         mujoco.mj_step(self.model, data)
+
+    def _decide(self) -> None:
+        data = self.data
+        expired = data.time - self._command_time >= self._move_timeout
+        command = np.zeros(3) if expired else self._command
+        if command.any():
+            self._correction += CORRECTION_GAIN * walking.PERIOD * (command - self.velocity())
+            self._correction = np.clip(self._correction, -MAX_CORRECTION, MAX_CORRECTION)
+        else:
+            self._correction = np.zeros(3)
+        down = -data.xmat[self.base].reshape(3, 3)[2]
+        self._legs = self._policy.leg_positions(command + self._correction, data.qvel[3:6], down,
+                                                data.qpos[7:], data.qvel[6:])
 
     def state(self, stamp_ns: int) -> SportModeState:
         seconds, nanoseconds = divmod(stamp_ns, 1_000_000_000)
