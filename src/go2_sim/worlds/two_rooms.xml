@@ -1,0 +1,30 @@
+<mujoco model="two rooms">
+  <include file="go2.xml"/>
+  <visual>
+    <global offwidth="1280" offheight="720"/>
+    <headlight diffuse="0.6 0.6 0.6" ambient="0.3 0.3 0.3"/>
+  </visual>
+  <asset>
+    <texture name="grid" type="2d" builtin="checker" rgb1="0.75 0.75 0.75" rgb2="0.65 0.65 0.65" width="300" height="300"/>
+    <material name="grid" texture="grid" texrepeat="5 5" texuniform="true"/>
+  </asset>
+  <default>
+    <default class="room"><geom type="box" group="1" rgba="0.85 0.8 0.7 1"/></default>
+  </default>
+  <worldbody>
+    <light pos="0 0 6" dir="0 0 -1" directional="true"/>
+    <geom name="floor" type="plane" size="0 0 0.05" material="grid" group="1"/>
+    <!-- room A: x -2..3, room B: x 3..7, both y -2..2; door 0.9 m wide at y 0 -->
+    <geom class="room" name="wall_west" pos="-2.05 0 1.35" size="0.05 2.1 1.35"/>
+    <geom class="room" name="wall_east" pos="7.05 0 1.35" size="0.05 2.1 1.35"/>
+    <geom class="room" name="wall_north" pos="2.5 2.05 1.35" size="4.5 0.05 1.35"/>
+    <geom class="room" name="wall_south" pos="2.5 -2.05 1.35" size="4.5 0.05 1.35"/>
+    <geom class="room" name="door_north" pos="3 1.225 1.35" size="0.05 0.775 1.35"/>
+    <geom class="room" name="door_south" pos="3 -1.225 1.35" size="0.05 0.775 1.35"/>
+    <geom class="room" name="table_top" pos="1.6 -1.3 0.73" size="0.6 0.4 0.02" rgba="0.5 0.3 0.15 1"/>
+    <geom class="room" name="table_leg_1" pos="1.05 -1.65 0.355" size="0.03 0.03 0.355" rgba="0.5 0.3 0.15 1"/>
+    <geom class="room" name="table_leg_2" pos="2.15 -1.65 0.355" size="0.03 0.03 0.355" rgba="0.5 0.3 0.15 1"/>
+    <geom class="room" name="table_leg_3" pos="1.05 -0.95 0.355" size="0.03 0.03 0.355" rgba="0.5 0.3 0.15 1"/>
+    <geom class="room" name="table_leg_4" pos="2.15 -0.95 0.355" size="0.03 0.03 0.355" rgba="0.5 0.3 0.15 1"/>
+  </worldbody>
+</mujoco>

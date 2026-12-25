@@ -1,0 +1,13 @@
+# What the calibration package would measure on the simulated robot.
+# The lidar mount is the one measured on a real Go2; the simulated IMU has no bias.
+preprocessor:
+  ros__parameters:
+    lidar_to_base_link:
+      rotation: [0.526113914, -0.810135808, 0.258619648, -0.838668165, -0.544642735, 0.000001580, 0.140854032, -0.216896897, -0.965979233]
+      translation: [0.282160, 0.0, 0.0]
+    body_imu:
+      gyro_bias:
+        x: 0.0
+        y: 0.0
+        z: 0.0
+      accel_scale: 1.0

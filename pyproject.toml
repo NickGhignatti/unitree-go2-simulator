@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "go2_sim"
+version = "0.1.0"
+description = "A simulated Unitree Go2 that speaks the real robot's ROS 2 topics"
+readme = "README.md"
+license = "Apache-2.0 AND BSD-3-Clause"
+license-files = ["LICENSE", "src/go2_sim/worlds/LICENSE.unitree"]
+requires-python = ">=3.10"
+dependencies = ["mujoco>=4.2,<5", "numpy>=2", "cyclonedds>=11.1,<12"]
+
+[project.optional-dependencies]
+test = ["pytest>=8"]
+
+[project.scripts]
+go2-sim = "go2_sim.main:main"
+
+[tool.setuptools.package-data]
+go2_sim = ["worlds/**"]

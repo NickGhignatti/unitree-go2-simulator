@@ -1,0 +1,14 @@
+<!-- CycloneDDS settings for ROS 2 Foxy on the same machine as go2-sim: nothing leaves the loopback -->
+<CycloneDDS>
+  <Domain>
+    <General>
+      <NetworkInterfaceAddress>lo</NetworkInterfaceAddress>
+      <AllowMulticast>false</AllowMulticast>
+    </General>
+    <Discovery>
+      <ParticipantIndex>auto</ParticipantIndex>
+      <MaxAutoParticipantIndex>100</MaxAutoParticipantIndex>
+      <Peers><Peer address="localhost"/></Peers>
+    </Discovery>
+  </Domain>
+</CycloneDDS>
