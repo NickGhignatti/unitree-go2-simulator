@@ -9,8 +9,9 @@ description = "A simulated Unitree Go2 that speaks the real robot's ROS 2 topics
 readme = "README.md"
 license = "Apache-2.0 AND BSD-3-Clause AND MIT"
 license-files = ["LICENSE", "src/go2_sim/worlds/LICENSE.unitree", "src/go2_sim/policy/LICENSE.go2_rl_gym"]
-requires-python = ">=3.10"
-dependencies = ["mujoco>=4.2,<5", "numpy>=2", "cyclonedds>=11.1,<12", "onnxruntime>=1.32,<2"]
+requires-python = ">=3.11"
+dependencies = ["mujoco>=4.2,<5", "numpy>=2", "cyclonedds>=11.1,<12", "onnxruntime>=1.32,<2",
+                "viser>=1.1.1,<2"]
 
 [project.optional-dependencies]
 test = ["pytest>=8"]

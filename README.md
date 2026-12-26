@@ -15,9 +15,18 @@ flowchart LR
 ```bash
 python3 -m venv .venv
 .venv/bin/pip install -e '.[test]'
-.venv/bin/go2-sim                # add --headless for no window, --world NAME for another world
+.venv/bin/go2-sim                # opens the page in your browser; --headless runs without it
 .venv/bin/pytest
 ```
+
+![The page: the robot walks in the apartment while the lidar draws the walls](docs/page.webp)
+
+On the page you can drive the robot, change world, pause and restart. Hold a button, or its key: `I` `K`
+forward and back, `J` `L` turn, `U` `O` slide sideways. Drag to look around, scroll to zoom. The walls are
+drawn only up to 0.8 m, so that you can see into the rooms; the robot and the lidar meet them at full height.
+
+`Restart` and a new world put the robot back at the start: restart your ROS 2 stack too, or its map breaks.
+The page answers only on this computer. From another one, use `ssh -L 8080:localhost:8080`.
 
 ROS 2 is not needed by the simulator. On the ROS 2 side (tested with Foxy, CycloneDDS and
 [unitree_ros2](https://github.com/unitreerobotics/unitree_ros2) messages):
@@ -47,6 +56,7 @@ example 10 times a second. If the sender crashes, the robot stops. To make one `
 the next command, only in simulation, run `go2-sim --move-timeout inf`.
 
 `calibration.yaml` holds the values the `calibration` package would measure on this robot.
+
 ## Worlds
 
 | `--world` | What it is for |
@@ -57,7 +67,7 @@ the next command, only in simulation, run `go2-sim --move-timeout inf`.
 | `obstacles` | Gaps of 0.9, 0.7 and 0.6 m, chairs, low boxes, a hanging bar, a U-shaped trap |
 
 A world is a MuJoCo XML file in `src/go2_sim/worlds`; copy one to make another. The robot starts at
-x 0, y 0, facing +x. Use the classes `room` and `wood` for what the lidar sees and `glass` for what it does not.
+x 0, y 0, facing +x. Use the classes `room` and `wood` for what the lidar sees and `glass` for what it does not. The page draws boxes only.
 
 ## How real is the lidar
 
@@ -76,10 +86,11 @@ standalone L1 sends half as many), and dark or shiny surfaces, which are noisier
 
 ## Why it is built this way
 
-- **MuJoCo as a library, not a fork:** ray casting, contacts and the window are already there.
+- **MuJoCo as a library, not a fork:** ray casting and contacts are already there.
 - **DDS without ROS 2:** MuJoCo needs a recent Python and Foxy has 3.8. Writing the messages
   straight to DDS lets each side keep its own version.
-
+- **A page in the browser, with [viser](https://viser.studio):** the simulator stays in Python, and there is no
+  graphics library to install. MuJoCo's own Studio is made for people who work on the physics, and it uses more CPU.
 - **A trained network for walking:** it runs in 0.2 ms on a CPU. Alone it ignores slow commands, so
   `robot.py` corrects the speed it asks for with the speed it measures.
 

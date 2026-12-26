@@ -44,6 +44,12 @@ class Robot:
         self._command = np.clip([forward, left, turn], -MAX_SPEED, MAX_SPEED)
         self._command_time = self.data.time
 
+    @property
+    def command(self) -> np.ndarray:
+        """The speeds to walk at now: zero once the last Move has expired."""
+        expired = self.data.time - self._command_time >= self._move_timeout
+        return np.zeros(3) if expired else self._command
+
     def velocity(self) -> np.ndarray:
         """Speed forward, left (m/s) and turning left (rad/s)."""
         rotation = self.data.xmat[self.base].reshape(3, 3)
@@ -64,8 +70,7 @@ class Robot:
 
     def _decide(self) -> None:
         data = self.data
-        expired = data.time - self._command_time >= self._move_timeout
-        command = np.zeros(3) if expired else self._command
+        command = self.command
         if command.any():
             self._correction += CORRECTION_GAIN * walking.PERIOD * (command - self.velocity())
             self._correction = np.clip(self._correction, -MAX_CORRECTION, MAX_CORRECTION)

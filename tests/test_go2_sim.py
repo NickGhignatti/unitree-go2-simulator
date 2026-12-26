@@ -5,10 +5,12 @@ import numpy as np
 import pytest
 
 from go2_sim import lidar as l1
+from go2_sim import viewer as page
 from go2_sim.messages import (POINT, PointCloud2, Request, RequestHeader, RequestIdentity, RequestLease, RequestPolicy,
                               cloud_message)
 from go2_sim.network import MOVE, STOP_MOVE, parse_move
 from go2_sim.robot import Robot
+from go2_sim.viewer import Viewer
 
 
 def request(api_id, parameter=""):
@@ -162,3 +164,45 @@ def test_cloud_message_has_the_fields_of_the_l1():
 ])
 def test_parse_move(message, speeds):
     assert parse_move(message) == speeds
+
+
+@pytest.fixture
+def viewer():
+    viewer = Viewer(["two_rooms", "office"], "two_rooms")
+    yield viewer
+    viewer.close()
+
+
+def test_page_drives_while_a_key_is_held_and_then_stops_once(viewer, monkeypatch):
+    now = 100.0
+    monkeypatch.setattr(page.time, "monotonic", lambda: now)
+    assert viewer.moves() == []
+    viewer.drive((-1, 0, 0), hold=0.3)
+    assert viewer.moves() == viewer.moves() == [(-0.5, 0, 0)]
+    now += 0.4
+    assert viewer.moves() == [(0, 0, 0)]
+    # from here on, a ROS 2 node can drive
+    assert viewer.moves() == []
+
+
+def test_page_replaces_the_old_world(viewer):
+    office, rooms = Robot("office"), Robot("two_rooms")
+    last_wall = f"/world/0/{office.model.body_geomnum[0] - 1}"
+    viewer.show(office)
+    assert viewer._server.scene.get_handle_by_name(last_wall) is not None
+    viewer.show(rooms)
+    assert viewer._server.scene.get_handle_by_name(last_wall) is None
+
+
+def test_page_shows_the_robot_and_its_lidar(viewer):
+    robot = Robot("two_rooms")
+    viewer.show(robot)
+    clouds, in_world = scan(robot, seconds=0.1)
+    viewer.update(robot)
+    viewer.update_cloud(robot, clouds[-1])
+    viewer.update_status(robot)
+    scene = viewer._server.scene
+    base = scene.get_handle_by_name(f"/world/{robot.base}")
+    assert base.position == pytest.approx(robot.data.xpos[robot.base])
+    shown = scene.get_handle_by_name("/world/lidar/0").points
+    assert shown == pytest.approx(in_world[-len(shown):], abs=0.02)
