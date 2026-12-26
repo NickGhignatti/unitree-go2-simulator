@@ -80,29 +80,67 @@ def test_wall_stops_the_robot_without_a_fall():
     assert robot.data.qpos[2] > 0.3
 
 
-def test_cloud_lands_on_the_room():
-    robot = Robot("two_rooms")
-    lidar = l1.Lidar(robot.model, robot.base)
+def scan(robot, seconds=1.0):
+    """Clouds of a robot that has settled, and the same points in the world frame with the true distance."""
+    run(robot, 2.0)
+    lidar = l1.Lidar(robot.model, robot.base, start=robot.data.time)
     clouds = []
-    while robot.data.time < 3.0:
+    while len(clouds) < seconds * l1.CLOUD_HZ:
         robot.step()
-        # the first two seconds are left out: the robot is still settling on its legs
-        if (cloud := lidar.update(robot.data)) is not None and robot.data.time > 2.0:
+        if (cloud := lidar.update(robot.data)) is not None:
             clouds.append(cloud[1])
-    assert len(clouds) == pytest.approx(l1.CLOUD_HZ, abs=1)
-
-    assert len(cloud_message(clouds[0], 0).data) == len(clouds[0]) * POINT.itemsize
     points = np.concatenate(clouds)
-    assert set(points["ring"]) == set(range(18))
-    assert 0 <= points["time"].min() and points["time"].max() < 1 / l1.CLOUD_HZ
     in_lidar = np.stack([points["x"], points["y"], points["z"]], axis=1).astype(float)
     distance = np.linalg.norm(in_lidar, axis=1, keepdims=True)
-    in_lidar *= (distance - l1.RANGE_OFFSET) / distance
-    in_base = in_lidar @ l1.ROTATION.T + l1.POSITION
-    in_world = in_base @ robot.data.xmat[robot.base].reshape(3, 3).T + robot.data.xpos[robot.base]
+    in_base = in_lidar * (1 - l1.RANGE_OFFSET / distance) @ l1.ROTATION.T + l1.POSITION
+    return clouds, in_base @ robot.data.xmat[robot.base].reshape(3, 3).T + robot.data.xpos[robot.base]
+
+
+def test_cloud_has_the_size_and_timing_of_the_real_one():
+    clouds, _ = scan(Robot("two_rooms"))
+    # smallest and largest cloud of 101 logged by a real Go2
+    assert all(3759 <= len(cloud) <= 4177 for cloud in clouds)
+    assert set(clouds[0]["ring"]) == set(range(18))
+    assert 0 <= clouds[0]["time"].min() and clouds[0]["time"].max() < 1 / l1.CLOUD_HZ
+    assert len(cloud_message(clouds[0], 0).data) == len(clouds[0]) * POINT.itemsize
+
+
+def test_cloud_lands_on_the_room(monkeypatch):
+    for noise in ("POINT_NOISE", "SCAN_NOISE", "GHOST_SHARE"):
+        monkeypatch.setattr(l1, noise, 0.0)
+    _, in_world = scan(Robot("two_rooms"))
     # the side walls and the floor; behind, the tilted lidar only sees the floor
     assert in_world[:, 1:].min(axis=0) == pytest.approx([-2, 0], abs=0.03)
     assert in_world[:, 1].max() == pytest.approx(2, abs=0.03)
+
+
+def test_cloud_is_as_noisy_as_the_real_one():
+    _, in_world = scan(Robot("two_rooms"))
+    x, y, z = in_world.T
+    wall = y[(np.abs(y - 2) < 0.12) & (np.abs(x) < 1) & (z > 0.3)]
+    # 10 mm at 1.3 m and 29 mm at 3 m on a real L1; this wall is 2 to 2.5 m away
+    assert 0.012 < wall.std() < 0.03
+
+
+def test_lidar_sees_the_legs_but_not_the_body():
+    robot = Robot("two_rooms")
+    _, in_world = scan(robot)
+    in_base = (in_world - robot.data.xpos[robot.base]) @ robot.data.xmat[robot.base].reshape(3, 3)
+    distance = np.linalg.norm(in_base, axis=1)
+    legs = (distance < 0.5) & (in_world[:, 2] > 0.08)
+    assert 0 < legs.mean() < 0.2
+    assert np.linalg.norm(in_base - l1.POSITION, axis=1).min() > 0.05
+
+
+@pytest.mark.parametrize("world", ["two_rooms", "apartment", "office", "obstacles"])
+def test_robot_starts_in_a_free_spot(world):
+    robot = Robot(world)
+    run(robot, 2.0)
+    assert robot.data.qpos[2] > 0.3
+    assert np.linalg.norm(robot.data.qpos[:2]) < 0.05
+    # room to turn on the spot
+    run(robot, 3.0, (0.0, 0.0, 1.0))
+    assert np.linalg.norm(robot.data.qpos[:2]) < 0.3
 
 
 def test_cloud_message_has_the_fields_of_the_l1():

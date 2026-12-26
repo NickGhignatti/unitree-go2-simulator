@@ -1,0 +1,90 @@
+<mujoco model="office">
+  <!-- a corridor in a ring around two rooms, to see how much the map drifts over a loop. The lidar sees through the glass -->
+  <include file="go2.xml"/>
+  <include file="common.xml"/>
+  <worldbody>
+    <!-- ring corridor, 1.9 m wide, and a dead end to the north -->
+    <geom class="room" name="west" pos="-1.05 4 1.35" size="0.05 5.1 1.35"/>
+    <geom class="room" name="east" pos="14.05 4 1.35" size="0.05 5.1 1.35"/>
+    <geom class="room" name="south" pos="6.5 -1.05 1.35" size="7.5 0.05 1.35"/>
+    <geom class="room" name="north_1" pos="2 9.05 1.35" size="3 0.05 1.35"/>
+    <geom class="room" name="north_2" pos="10.4 9.05 1.35" size="3.6 0.05 1.35"/>
+    <geom class="room" name="dead_end_west" pos="4.95 10.55 1.35" size="0.05 1.45 1.35"/>
+    <geom class="room" name="dead_end_east" pos="6.85 10.55 1.35" size="0.05 1.45 1.35"/>
+    <geom class="room" name="dead_end_north" pos="5.9 12.05 1.35" size="1 0.05 1.35"/>
+
+    <!-- inner block -->
+    <geom class="room" name="block_west" pos="0.95 4 1.35" size="0.05 3.1 1.35"/>
+    <geom class="room" name="block_north" pos="6.5 7.05 1.35" size="5.5 0.05 1.35"/>
+    <geom class="room" name="block_east_1" pos="12.05 2.225 1.35" size="0.05 1.325 1.35"/>
+    <geom class="room" name="block_east_lintel_1" pos="12.05 4 2.375" size="0.05 0.45 0.325"/>
+    <geom class="room" name="block_east_2" pos="12.05 5.775 1.35" size="0.05 1.325 1.35"/>
+    <geom class="room" name="block_south_1_1" pos="2.025 0.95 1.35" size="1.025 0.05 1.35"/>
+    <geom class="room" name="block_south_1_lintel_1" pos="3.5 0.95 2.375" size="0.45 0.05 0.325"/>
+    <geom class="room" name="block_south_1_2" pos="5.975 0.95 1.35" size="2.025 0.05 1.35"/>
+    <geom class="room" name="block_south_2" pos="11.5 0.95 1.35" size="0.5 0.05 1.35"/>
+    <geom class="room" name="block_middle" pos="6.5 4 1.35" size="0.05 3 1.35"/>
+    <geom class="glass" name="glass" pos="9.5 0.95 1.35" size="1.5 0.02 1.35"/>
+
+    <!-- open office, west -->
+    <geom class="wood" name="desk_1_top" pos="2 4.5 0.73" size="0.4 0.8 0.02"/>
+    <geom class="wood" name="desk_1_leg_1" pos="1.65 3.75 0.355" size="0.03 0.03 0.355"/>
+    <geom class="wood" name="desk_1_leg_2" pos="1.65 5.25 0.355" size="0.03 0.03 0.355"/>
+    <geom class="wood" name="desk_1_leg_3" pos="2.35 3.75 0.355" size="0.03 0.03 0.355"/>
+    <geom class="wood" name="desk_1_leg_4" pos="2.35 5.25 0.355" size="0.03 0.03 0.355"/>
+    <geom class="wood" name="desk_2_top" pos="5.3 4.5 0.73" size="0.4 0.8 0.02"/>
+    <geom class="wood" name="desk_2_leg_1" pos="4.95 3.75 0.355" size="0.03 0.03 0.355"/>
+    <geom class="wood" name="desk_2_leg_2" pos="4.95 5.25 0.355" size="0.03 0.03 0.355"/>
+    <geom class="wood" name="desk_2_leg_3" pos="5.65 3.75 0.355" size="0.03 0.03 0.355"/>
+    <geom class="wood" name="desk_2_leg_4" pos="5.65 5.25 0.355" size="0.03 0.03 0.355"/>
+    <geom class="wood" name="chair_1_seat" pos="2.75 4.5 0.45" size="0.21 0.21 0.015"/>
+    <geom class="wood" name="chair_1_leg_1" pos="2.56 4.31 0.217" size="0.015 0.015 0.217"/>
+    <geom class="wood" name="chair_1_leg_2" pos="2.56 4.69 0.217" size="0.015 0.015 0.217"/>
+    <geom class="wood" name="chair_1_leg_3" pos="2.94 4.31 0.217" size="0.015 0.015 0.217"/>
+    <geom class="wood" name="chair_1_leg_4" pos="2.94 4.69 0.217" size="0.015 0.015 0.217"/>
+    <geom class="wood" name="chair_1_back" pos="2.95 4.5 0.7" size="0.01 0.21 0.22"/>
+    <geom class="wood" name="chair_2_seat" pos="4.5 4.4 0.45" size="0.21 0.21 0.015"/>
+    <geom class="wood" name="chair_2_leg_1" pos="4.31 4.21 0.217" size="0.015 0.015 0.217"/>
+    <geom class="wood" name="chair_2_leg_2" pos="4.31 4.59 0.217" size="0.015 0.015 0.217"/>
+    <geom class="wood" name="chair_2_leg_3" pos="4.69 4.21 0.217" size="0.015 0.015 0.217"/>
+    <geom class="wood" name="chair_2_leg_4" pos="4.69 4.59 0.217" size="0.015 0.015 0.217"/>
+    <geom class="wood" name="chair_2_back" pos="4.3 4.4 0.7" size="0.01 0.21 0.22"/>
+    <geom class="room" name="printer" pos="5.9 6.5 0.5" size="0.4 0.35 0.5"/>
+
+    <!-- meeting room, east -->
+    <geom class="wood" name="meeting_table_top" pos="9.2 4.6 0.73" size="1.2 0.6 0.02"/>
+    <geom class="wood" name="meeting_table_leg_1" pos="8.05 4.05 0.355" size="0.03 0.03 0.355"/>
+    <geom class="wood" name="meeting_table_leg_2" pos="8.05 5.15 0.355" size="0.03 0.03 0.355"/>
+    <geom class="wood" name="meeting_table_leg_3" pos="10.35 4.05 0.355" size="0.03 0.03 0.355"/>
+    <geom class="wood" name="meeting_table_leg_4" pos="10.35 5.15 0.355" size="0.03 0.03 0.355"/>
+    <geom class="wood" name="meeting_chair_1_seat" pos="8.6 5.6 0.45" size="0.21 0.21 0.015"/>
+    <geom class="wood" name="meeting_chair_1_leg_1" pos="8.41 5.41 0.217" size="0.015 0.015 0.217"/>
+    <geom class="wood" name="meeting_chair_1_leg_2" pos="8.41 5.79 0.217" size="0.015 0.015 0.217"/>
+    <geom class="wood" name="meeting_chair_1_leg_3" pos="8.79 5.41 0.217" size="0.015 0.015 0.217"/>
+    <geom class="wood" name="meeting_chair_1_leg_4" pos="8.79 5.79 0.217" size="0.015 0.015 0.217"/>
+    <geom class="wood" name="meeting_chair_1_back" pos="8.6 5.8 0.7" size="0.21 0.01 0.22"/>
+    <geom class="wood" name="meeting_chair_2_seat" pos="9.8 5.6 0.45" size="0.21 0.21 0.015"/>
+    <geom class="wood" name="meeting_chair_2_leg_1" pos="9.61 5.41 0.217" size="0.015 0.015 0.217"/>
+    <geom class="wood" name="meeting_chair_2_leg_2" pos="9.61 5.79 0.217" size="0.015 0.015 0.217"/>
+    <geom class="wood" name="meeting_chair_2_leg_3" pos="9.99 5.41 0.217" size="0.015 0.015 0.217"/>
+    <geom class="wood" name="meeting_chair_2_leg_4" pos="9.99 5.79 0.217" size="0.015 0.015 0.217"/>
+    <geom class="wood" name="meeting_chair_2_back" pos="9.8 5.8 0.7" size="0.21 0.01 0.22"/>
+    <geom class="wood" name="meeting_chair_3_seat" pos="8.6 3.6 0.45" size="0.21 0.21 0.015"/>
+    <geom class="wood" name="meeting_chair_3_leg_1" pos="8.41 3.41 0.217" size="0.015 0.015 0.217"/>
+    <geom class="wood" name="meeting_chair_3_leg_2" pos="8.41 3.79 0.217" size="0.015 0.015 0.217"/>
+    <geom class="wood" name="meeting_chair_3_leg_3" pos="8.79 3.41 0.217" size="0.015 0.015 0.217"/>
+    <geom class="wood" name="meeting_chair_3_leg_4" pos="8.79 3.79 0.217" size="0.015 0.015 0.217"/>
+    <geom class="wood" name="meeting_chair_3_back" pos="8.6 3.4 0.7" size="0.21 0.01 0.22"/>
+    <geom class="wood" name="meeting_chair_4_seat" pos="9.8 3.6 0.45" size="0.21 0.21 0.015"/>
+    <geom class="wood" name="meeting_chair_4_leg_1" pos="9.61 3.41 0.217" size="0.015 0.015 0.217"/>
+    <geom class="wood" name="meeting_chair_4_leg_2" pos="9.61 3.79 0.217" size="0.015 0.015 0.217"/>
+    <geom class="wood" name="meeting_chair_4_leg_3" pos="9.99 3.41 0.217" size="0.015 0.015 0.217"/>
+    <geom class="wood" name="meeting_chair_4_leg_4" pos="9.99 3.79 0.217" size="0.015 0.015 0.217"/>
+    <geom class="wood" name="meeting_chair_4_back" pos="9.8 3.4 0.7" size="0.21 0.01 0.22"/>
+
+    <!-- corridor -->
+    <geom class="room" name="plant" pos="13.7 8.7 0.6" size="0.2 0.2 0.6"/>
+    <geom class="wood" name="bench" pos="6 -0.8 0.22" size="0.8 0.2 0.22"/>
+    <geom class="room" name="box_pile" pos="-0.7 5 0.35" size="0.25 0.35 0.35"/>
+  </worldbody>
+</mujoco>

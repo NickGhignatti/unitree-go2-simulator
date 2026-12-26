@@ -23,7 +23,7 @@ MAX_LAG = 0.25
 
 
 def main() -> None:
-    worlds = sorted(path.stem for path in WORLDS.glob("*.xml") if path.stem != "go2")
+    worlds = sorted(path.stem for path in WORLDS.glob("*.xml") if path.stem not in ("go2", "common"))
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--world", choices=worlds, default="two_rooms")
     parser.add_argument("--headless", action="store_true", help="no window")

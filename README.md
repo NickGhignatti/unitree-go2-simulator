@@ -15,7 +15,7 @@ flowchart LR
 ```bash
 python3 -m venv .venv
 .venv/bin/pip install -e '.[test]'
-.venv/bin/go2-sim                # add --headless for no window
+.venv/bin/go2-sim                # add --headless for no window, --world NAME for another world
 .venv/bin/pytest
 ```
 
@@ -37,7 +37,7 @@ In Docker, add `--network host`. The simulator and ROS 2 must use the same `ROS_
 
 | Part | State |
 |---|---|
-| `/utlidar/cloud` | Same fields, rate and mount as the L1. Evenly spaced rays without noise. Every distance is 0.128 m too long, as on the real L1 |
+| `/utlidar/cloud` | Same fields, rate, mount, ray pattern and noise as the L1 (see below). It also sees the robot's legs |
 | `/sportmodestate` | IMU, position and speed. Foot data and `range_obstacle` are zero |
 | `/api/sport/request` | `Move` and `StopMove`. Other requests are ignored, and no response is sent |
 | Walking | Real steps, from a trained network. It is not Unitree's own controller, so the gait differs |
@@ -47,8 +47,32 @@ example 10 times a second. If the sender crashes, the robot stops. To make one `
 the next command, only in simulation, run `go2-sim --move-timeout inf`.
 
 `calibration.yaml` holds the values the `calibration` package would measure on this robot.
-Worlds are MuJoCo XML files in `src/go2_sim/worlds`. Room geometry goes in `group="1"`: the lidar
-sees only that group.
+## Worlds
+
+| `--world` | What it is for |
+|---|---|
+| `two_rooms` | The quick check: two rooms, a door, a table |
+| `apartment` | Six rooms on a corridor, furniture, doors from 0.7 to 1.4 m, two ways into one room |
+| `office` | A ring of bare corridors, a dead end, a glass wall the lidar cannot see. Point-LIO drifts here |
+| `obstacles` | Gaps of 0.9, 0.7 and 0.6 m, chairs, low boxes, a hanging bar, a U-shaped trap |
+
+A world is a MuJoCo XML file in `src/go2_sim/worlds`; copy one to make another. The robot starts at
+x 0, y 0, facing +x. Use the classes `room` and `wood` for what the lidar sees and `glass` for what it does not.
+
+## How real is the lidar
+
+The ray geometry is the formula of Unitree's [unilidar_sdk](https://github.com/unitreerobotics/unilidar_sdk).
+Its angles and the noise were measured on Unitree's public L1 recording
+([170 MB](https://oss-global-cdn.unitree.com/static/unilidar-2023-09-22-12-42-04.zip)).
+
+| | Real | Simulated |
+|---|---|---|
+| Points per cloud, median (range) | 4081 (3759 to 4177), a Go2 | 4081 (3988 to 4124) |
+| Spread of the points on a wall at 1.3 m / 3 m / 5.7 m | 10 / 29 / 38 mm, a standalone L1 | noise set to match |
+| Spread of the floor in the final map | 46 to 59 mm, four Go2 maps | 36 to 48 mm |
+
+Not checked against raw clouds of a Go2: how its 4100 points are spread over the 18 rings (a
+standalone L1 sends half as many), and dark or shiny surfaces, which are noisier. Intensity is constant.
 
 ## Why it is built this way
 
