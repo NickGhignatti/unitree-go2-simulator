@@ -18,7 +18,8 @@ BACKGROUND = (255, 255, 255)  # viser's own in light mode; the fog must match it
 ACCENT = (56, 132, 255)
 CLOUDS_SHOWN = 12
 HEIGHT_COLORS = np.array([[110, 125, 215], [200, 50, 130], [255, 140, 30]])  # lidar points at 0, 0.6 and 2.7 m
-FOLLOW_SHARE = 0.08  # part of the distance to the robot covered in each frame, to hide the sway of its steps
+FOLLOW_SHARE = 0.15  # part of the distance to the robot covered in each frame, to hide the sway of its steps
+VISIBLE_CHANGE = 0.0005  # metres, or the same in a quaternion
 PATH_STEP = 0.05
 MAX_PATH_POINTS = 4000
 # where the camera goes and what it looks at, with the robot at the origin; Free leaves it where it is
@@ -178,6 +179,7 @@ class Viewer:
                            plane_opacity=1.0, shadow_opacity=0.5)
             self._lidar = scene.add_frame("/world/lidar", show_axes=False)
             self._bodies = [scene.add_frame(f"/world/{body}", show_axes=False) for body in range(model.nbody)]
+            self._poses = np.full((model.nbody, 7), np.inf)
             self._boxes: list[tuple[viser.BoxHandle, float, float]] = []
             for geom in range(model.ngeom):
                 self._add_geom(model, geom)
@@ -225,8 +227,11 @@ class Viewer:
 
     def update(self, robot: Robot) -> None:
         with self._server.atomic():
-            for body, frame in enumerate(self._bodies):
-                frame.position, frame.wxyz = robot.data.xpos[body], robot.data.xquat[body]
+            # viser compares each value on its own, which costs more than sending it
+            poses = np.hstack([robot.data.xpos, robot.data.xquat])
+            for body in np.flatnonzero(np.abs(poses - self._poses).max(axis=1) > VISIBLE_CHANGE):
+                self._poses[body] = poses[body]
+                self._bodies[body].position, self._bodies[body].wxyz = poses[body, :3], poses[body, 3:]
             self._lidar.visible = self._show_lidar.value
             if self._wall_height.value != self._cut_height:
                 self._cut_walls()

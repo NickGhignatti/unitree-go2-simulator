@@ -13,9 +13,9 @@ from go2_sim.robot import MOVE_TIMEOUT, WORLDS, Robot
 from go2_sim.viewer import Viewer
 
 STEPS_PER_STATE = 2  # 250 Hz
-STEPS_PER_FRAME = 10  # 50 frames a second
+STEPS_PER_FRAME = 20  # 25 frames a second
 STEPS_PER_STATUS = 100
-PAUSE = 0.02
+PAUSE = 0.04
 MAX_LAG = 0.25
 
 

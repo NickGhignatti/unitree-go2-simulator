@@ -341,3 +341,13 @@ def test_page_draws_the_path(viewer):
         viewer.update(robot)
     path = viewer._server.scene.get_handle_by_name("/world/path").points
     assert path[:, :, 0] == pytest.approx(np.array([[0.0, 0.1], [0.1, 0.3]]))
+
+
+def test_page_never_lags_behind_slow_movements(viewer):
+    robot = Robot("two_rooms")
+    viewer.show(robot)
+    frame = viewer._server.scene.get_handle_by_name(f"/world/{robot.base}")
+    for _ in range(50):
+        robot.data.xpos[robot.base, 0] += 0.0001  # each step alone is too small to see
+        viewer.update(robot)
+        assert frame.position == pytest.approx(robot.data.xpos[robot.base], abs=0.001)
