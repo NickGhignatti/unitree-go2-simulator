@@ -30,11 +30,14 @@ DIRECTIONS = [
 ]
 BUTTON_HOLD = 0.3  # seconds; a held button repeats every 0.1 s
 KEY_HOLD = 0.7  # a held key starts to repeat only after about 0.5 s
+SLOW_SHOWN = 3.0  # seconds
 
 STYLE = """<style>
   .status { display: grid; grid-template-columns: 1fr 1fr; gap: .5em; margin: .25em .75em .75em }
   .status div { padding: .5em .7em; border-radius: .5em; background: #ffffff0d; font-size: .75em; opacity: .9 }
   .status b { display: block; font-size: 1.35em; font-weight: 500; font-variant-numeric: tabular-nums }
+  .status .wide { grid-column: 1 / -1 }
+  .status .good { background: #2fb34433 } .status .warning { background: #f59f0040 } .status .bad { background: #e0313166 }
   .hint { margin: 0 .85em .6em; font-size: .75em; opacity: .6 }
   :has(> div > .pad) { display: grid; grid-template-columns: repeat(3, 1fr) }
   :has(> div > .pad) > :not(:has(> button)) { grid-column: 1 / -1 }
@@ -49,6 +52,9 @@ class Viewer:
         self.paused = False
         self._direction = np.zeros(3)
         self._drive_until: float | None = None
+        self._slow_until = 0.0
+        self.start = (0.0, 0.0)
+        self._placing = False
         # browsers open spare connections and drop them, and each one would print an error
         logging.getLogger("websockets.server").setLevel(logging.CRITICAL)
         self._server = viser.ViserServer(host="127.0.0.1", label="Go2 simulator", verbose=False)
@@ -79,10 +85,14 @@ class Viewer:
         gui.add_html(STYLE)
         self._status = gui.add_html("")
         self._world = gui.add_dropdown("World", worlds, initial_value=world)
-        self._world.on_update(lambda _: self.restart.set())
+        self._world.on_update(lambda _: self._restart_at((0.0, 0.0)))
         self._pause = gui.add_button("Pause", icon=viser.Icon.PLAYER_PAUSE)
         self._pause.on_click(lambda _: self._set_paused(not self.paused))
         gui.add_button("Restart", icon=viser.Icon.RELOAD, color="gray").on_click(lambda _: self.restart.set())
+        gui.add_command("Pause or resume", hotkey="P").on_trigger(lambda _: self._set_paused(not self.paused))
+        self._place = gui.add_button("Place robot", icon=viser.Icon.MAP_PIN, color="gray")
+        self._place.on_click(lambda _: self._set_placing(not self._placing))
+        self._server.scene.on_click()(self._place_robot)
         with gui.add_folder("Drive"):
             self._speed = gui.add_slider("Speed (m/s)", min=0.1, max=1.0, step=0.1, initial_value=0.5)
             gui.add_html('<div class="pad hint">Hold a button, or its key on the keyboard</div>')
@@ -99,6 +109,26 @@ class Viewer:
         self.paused = paused
         self._pause.label = "Resume" if paused else "Pause"
         self._pause.icon = viser.Icon.PLAYER_PLAY if paused else viser.Icon.PLAYER_PAUSE
+
+    def _set_placing(self, placing: bool) -> None:
+        self._placing = placing
+        self._place.label = "Click the floor (or here to cancel)" if placing else "Place robot"
+
+    def _place_robot(self, click: viser.SceneClickEvent) -> None:
+        if not self._placing or click.ray_direction[2] >= 0:
+            return
+        origin, direction = np.array(click.ray_origin), np.array(click.ray_direction)
+        x, y, _ = origin - direction * origin[2] / direction[2] - self._ground.position
+        if self._robot.fits_at(x, y):
+            self._set_placing(False)
+            self._restart_at((float(x), float(y)))
+        else:
+            click.client.add_notification("No room here", "The robot would touch something. Pick another spot.",
+                                          auto_close_seconds=4)
+
+    def _restart_at(self, start: tuple[float, float]) -> None:
+        self.start = start
+        self.restart.set()
 
     def drive(self, direction: tuple[float, float, float], hold: float) -> None:
         """Walks in a direction, scaled by the chosen speed, for `hold` seconds."""
@@ -117,6 +147,7 @@ class Viewer:
     def show(self, robot: Robot) -> None:
         """Replaces the scene with a new robot and its world."""
         self._set_paused(False)
+        self._robot = robot
         scene, model = self._server.scene, robot.model
         with self._server.atomic():
             scene.remove_by_name("/world")
@@ -132,23 +163,34 @@ class Viewer:
         self._cloud_count = 0
 
     def _add_geom(self, model: mujoco.MjModel, geom: int) -> None:
-        # shortcut: draws boxes and meshes only, add other shapes when a world uses them
+        # shortcut: capsules get flat ends and ellipsoids are not drawn, add them when a world needs them
+        if model.geom_group[geom] >= 3:  # the simple shapes the robot collides with; MuJoCo hides them too
+            return
+        scene, shape = self._server.scene, mujoco.mjtGeom(model.geom_type[geom])
         name = f"/world/{model.geom_bodyid[geom]}/{geom}"
         material = model.geom_matid[geom]
         *color, opacity = model.geom_rgba[geom] if material < 0 else model.mat_rgba[material]
         position, size = model.geom_pos[geom].copy(), model.geom_size[geom].copy()
         look = {"color": tuple(color), "opacity": opacity if opacity < 1 else None, "wxyz": model.geom_quat[geom]}
-        if model.geom_type[geom] == mujoco.mjtGeom.mjGEOM_MESH:
+        if shape == mujoco.mjtGeom.mjGEOM_MESH:
             mesh = model.geom_dataid[geom]
             first_vertex, first_face = model.mesh_vertadr[mesh], model.mesh_faceadr[mesh]
-            self._server.scene.add_mesh_simple(
+            scene.add_mesh_simple(
                 name, model.mesh_vert[first_vertex:first_vertex + model.mesh_vertnum[mesh]],
                 model.mesh_face[first_face:first_face + model.mesh_facenum[mesh]], position=position, **look)
-        elif model.geom_type[geom] == mujoco.mjtGeom.mjGEOM_BOX and model.geom_bodyid[geom] == 0:
-            bottom, top = position[2] - size[2], min(position[2] + size[2], CUT_HEIGHT)
-            if bottom < top:
+        elif shape == mujoco.mjtGeom.mjGEOM_SPHERE:
+            scene.add_icosphere(name, radius=size[0], position=position, **look)
+        elif shape in (mujoco.mjtGeom.mjGEOM_CYLINDER, mujoco.mjtGeom.mjGEOM_CAPSULE):
+            ends = size[0] if shape == mujoco.mjtGeom.mjGEOM_CAPSULE else 0
+            scene.add_cylinder(name, radius=size[0], height=2 * (size[1] + ends), position=position, **look)
+        elif shape == mujoco.mjtGeom.mjGEOM_BOX:
+            # a tilted box cannot be cut by making it shorter
+            if model.geom_bodyid[geom] == 0 and np.allclose(model.geom_quat[geom][1:3], 0):
+                bottom, top = position[2] - size[2], min(position[2] + size[2], CUT_HEIGHT)
+                if bottom >= top:
+                    return
                 position[2], size[2] = (bottom + top) / 2, (top - bottom) / 2
-                self._server.scene.add_box(name, dimensions=tuple(2 * size), position=position, **look)
+            scene.add_box(name, dimensions=tuple(2 * size), position=position, **look)
 
     def update(self, robot: Robot) -> None:
         with self._server.atomic():
@@ -171,11 +213,28 @@ class Viewer:
             point_shape="circle", point_shading="flat")
         self._cloud_count += 1
 
-    def update_status(self, robot: Robot) -> None:
-        forward, _, turn = robot.velocity()
+    def warn_slow(self) -> None:
+        """Says for a few seconds that the simulation cannot keep up with real time."""
+        self._slow_until = time.monotonic() + SLOW_SHOWN
+
+    def update_status(self, robot: Robot, connected: bool, driver: str) -> None:
+        if robot.fallen:
+            state, look = "Fallen: press Restart", "bad"
+        elif self.paused:
+            state, look = "Paused", "warning"
+        elif time.monotonic() < self._slow_until:
+            state, look = "Slower than real time", "warning"
+        else:
+            state, look = "Running", "good"
+        moving = robot.command.any()
         x, y = robot.data.qpos[:2]
-        command = " / ".join(f"{speed:z.1f}" for speed in robot.command) if robot.command.any() else "none"
-        tiles = {"Speed": f"{forward:z.2f} m/s", "Turn": f"{turn:z.2f} rad/s", "Position": f"{x:z.1f}, {y:z.1f} m",
-                 "Move x / y / turn": command}
+        tiles = [
+            ("Simulation", state, f"wide {look}"),
+            ("ROS 2", "Connected" if connected else "Not connected", "good" if connected else ""),
+            ("Driven by", driver if moving else "Nobody", ""),
+            ("Speed", f"{robot.velocity()[0]:z.2f} m/s", ""),
+            ("Position", f"{x:z.1f}, {y:z.1f} m", ""),
+            ("Move x / y / turn", " / ".join(f"{speed:z.1f}" for speed in robot.command) if moving else "none", "wide"),
+        ]
         self._status.content = '<div class="status">' + "".join(
-            f"<div>{name}<b>{value}</b></div>" for name, value in tiles.items()) + "</div>"
+            f'<div class="{look}">{name}<b>{value}</b></div>' for name, value, look in tiles) + "</div>"

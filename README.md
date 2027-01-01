@@ -16,16 +16,20 @@ flowchart LR
 python3 -m venv .venv
 .venv/bin/pip install -e '.[test]'
 .venv/bin/go2-sim                # opens the page in your browser; --headless runs without it
+.venv/bin/go2-sim --world apartment
 .venv/bin/pytest
 ```
 
 ![The page: the robot walks in the apartment while the lidar draws the walls](docs/page.webp)
 
 On the page you can drive the robot, change world, pause and restart. Hold a button, or its key: `I` `K`
-forward and back, `J` `L` turn, `U` `O` slide sideways. Drag to look around, scroll to zoom. The walls are
+forward and back, `J` `L` turn, `U` `O` slide sideways. `P` pauses. Drag to look around, scroll to zoom. The walls are
 drawn only up to 0.8 m, so that you can see into the rooms; the robot and the lidar meet them at full height.
 
-`Restart` and a new world put the robot back at the start: restart your ROS 2 stack too, or its map breaks.
+The top of the panel tells whether a ROS 2 node is connected, who drives the robot, and if the robot has fallen or the
+computer is too slow. To start from another spot, press `Place robot` and click on the floor.
+
+`Restart`, `Place robot` and a new world start again from zero: restart your ROS 2 stack too, or its map breaks.
 The page answers only on this computer. From another one, use `ssh -L 8080:localhost:8080`.
 
 ROS 2 is not needed by the simulator. On the ROS 2 side (tested with Foxy, CycloneDDS and

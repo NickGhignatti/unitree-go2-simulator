@@ -1,15 +1,20 @@
 import json
 import math
+import time
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
+from cyclonedds.domain import DomainParticipant
+from cyclonedds.sub import DataReader
+from cyclonedds.topic import Topic
 
 from go2_sim import lidar as l1
 from go2_sim import viewer as page
 from go2_sim.messages import (POINT, PointCloud2, Request, RequestHeader, RequestIdentity, RequestLease, RequestPolicy,
                               cloud_message)
-from go2_sim.network import MOVE, STOP_MOVE, parse_move
-from go2_sim.robot import Robot
+from go2_sim.network import MOVE, STOP_MOVE, Network, parse_move
+from go2_sim.robot import WORLDS, Robot
 from go2_sim.viewer import Viewer
 
 
@@ -145,6 +150,41 @@ def test_robot_starts_in_a_free_spot(world):
     assert np.linalg.norm(robot.data.qpos[:2]) < 0.3
 
 
+def test_robot_starts_where_asked_if_there_is_room():
+    robot = Robot("two_rooms", start=(5.0, 0.5))
+    run(robot, 1.0)
+    assert robot.data.qpos[:2] == pytest.approx([5.0, 0.5], abs=0.05)
+    assert robot.fits_at(1.6, -1.3)  # under the table
+    assert not robot.fits_at(-2.05, 0.0)  # in a wall
+    apartment = Robot("apartment")
+    assert not apartment.fits_at(*apartment.model.geom("bed").pos[:2])
+
+
+def test_robot_knows_when_it_has_fallen():
+    robot = Robot("two_rooms")
+    assert not robot.fallen
+    robot.data.qpos[3:7] = [0, 1, 0, 0]  # on its back
+    run(robot, 0.1)
+    assert robot.fallen
+
+
+def test_world_can_be_a_file_outside_the_package(tmp_path):
+    world = tmp_path / "mine.xml"
+    world.write_text((WORLDS / "two_rooms.xml").read_text())
+    assert Robot(str(world)).model.ngeom == Robot("two_rooms").model.ngeom
+
+
+def test_network_knows_when_someone_is_connected():
+    network = Network(77, "lo")
+    assert not network.connected()
+    participant = DomainParticipant(77)
+    _listener = DataReader(participant, Topic(participant, "rt/utlidar/cloud", PointCloud2))
+    deadline = time.monotonic() + 5
+    while not network.connected() and time.monotonic() < deadline:
+        time.sleep(0.05)
+    assert network.connected()
+
+
 def test_cloud_message_has_the_fields_of_the_l1():
     points = np.zeros(3, dtype=POINT)
     points["ring"] = [0, 1, 2]
@@ -200,9 +240,57 @@ def test_page_shows_the_robot_and_its_lidar(viewer):
     clouds, in_world = scan(robot, seconds=0.1)
     viewer.update(robot)
     viewer.update_cloud(robot, clouds[-1])
-    viewer.update_status(robot)
+    viewer.update_status(robot, connected=True, driver="ROS 2")
     scene = viewer._server.scene
     base = scene.get_handle_by_name(f"/world/{robot.base}")
     assert base.position == pytest.approx(robot.data.xpos[robot.base])
     shown = scene.get_handle_by_name("/world/lidar/0").points
     assert shown == pytest.approx(in_world[-len(shown):], abs=0.02)
+
+
+def click(viewer, target):
+    """Clicks on a point of the floor from above. Returns the titles of the messages shown."""
+    shown = []
+    origin = np.array([-2.0, -1.7, 3.0])
+    viewer._place_robot(SimpleNamespace(
+        ray_origin=tuple(origin), ray_direction=tuple(viewer._ground.position + np.array([*target, 0.0]) - origin),
+        client=SimpleNamespace(add_notification=lambda title, *_, **__: shown.append(title))))
+    return shown
+
+
+def test_page_places_the_robot_on_a_free_spot(viewer):
+    viewer.show(Robot("two_rooms"))
+    viewer._ground.position = (-1.0, 0.5, 0.0)
+    click(viewer, (5.0, 0.5))
+    assert not viewer.restart.is_set()  # without the button, a click does nothing
+    viewer._set_placing(True)
+    assert click(viewer, (3.0, 1.2)) == ["No room here"]
+    assert not viewer.restart.is_set()
+    assert click(viewer, (5.0, 0.5)) == []
+    assert viewer.restart.is_set()
+    assert viewer.start == pytest.approx((5.0, 0.5))
+
+
+def test_page_draws_the_shapes_of_other_worlds(viewer, tmp_path):
+    world = tmp_path / "shapes.xml"
+    world.write_text("""<mujoco><include file="go2.xml"/><include file="common.xml"/><worldbody>
+      <geom name="ball" type="sphere" pos="2 0 1" size="0.2"/>
+      <geom name="column" type="cylinder" pos="3 0 1" size="0.2 1"/>
+      <geom name="ramp" type="box" pos="4 0 0" size="1 1 0.1" euler="0 0.2 0"/></worldbody></mujoco>""")
+    robot = Robot(str(world))
+    viewer.show(robot)
+    for name in ("ball", "column", "ramp"):
+        assert viewer._server.scene.get_handle_by_name(f"/world/0/{robot.model.geom(name).id}") is not None
+
+
+def test_page_says_what_is_going_on(viewer):
+    robot = Robot("two_rooms")
+    viewer.show(robot)
+    viewer.update_status(robot, connected=False, driver="")
+    assert "Running" in viewer._status.content and "Not connected" in viewer._status.content
+    viewer.warn_slow()
+    viewer.update_status(robot, connected=True, driver="ROS 2")
+    assert "Slower" in viewer._status.content and "Nobody" in viewer._status.content
+    robot.move(0.5, 0, 0)
+    viewer.update_status(robot, connected=True, driver="ROS 2")
+    assert "<b>ROS 2</b>" in viewer._status.content

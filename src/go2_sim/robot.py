@@ -20,16 +20,23 @@ MAX_CORRECTION = 0.5
 MOVE_TIMEOUT = 1.0
 
 
+def load_world(world: str) -> mujoco.MjModel:
+    """Loads a world by name, or from the path of an .xml file, which can include go2.xml and common.xml."""
+    if not world.endswith(".xml"):
+        return mujoco.MjModel.from_xml_path(str(WORLDS / f"{world}.xml"))
+    shared = [WORLDS / "go2.xml", WORLDS / "common.xml", *(WORLDS / "assets").iterdir()]
+    return mujoco.MjModel.from_xml_path(
+        world, {path.relative_to(WORLDS).as_posix(): path.read_bytes() for path in shared})
+
+
 class Robot:
-    def __init__(self, world: str, move_timeout: float = MOVE_TIMEOUT):
-        self.model = mujoco.MjModel.from_xml_path(str(WORLDS / f"{world}.xml"))
+    def __init__(self, world: str, move_timeout: float = MOVE_TIMEOUT, start: tuple[float, float] = (0.0, 0.0)):
+        self.model = load_world(world)
         self.data = mujoco.MjData(self.model)
         self.base = self.model.body("base_link").id
         # the motors are listed FR first, the joints FL first
         self._motors = np.argsort(self.model.actuator_trnid[:, 0])
-        self.data.qpos[2] = START_HEIGHT
-        self.data.qpos[7:] = walking.STAND
-        mujoco.mj_forward(self.model, self.data)
+        self._stand(self.data, *start)
 
         self._policy = walking.WalkingPolicy()
         self._legs = walking.STAND
@@ -38,6 +45,25 @@ class Robot:
         self._move_timeout = move_timeout
         self._command = np.zeros(3)
         self._command_time = -math.inf
+
+    def _stand(self, data: mujoco.MjData, x: float, y: float) -> None:
+        data.qpos[:3] = x, y, START_HEIGHT
+        data.qpos[7:] = walking.STAND
+        mujoco.mj_forward(self.model, data)
+
+    def fits_at(self, x: float, y: float) -> bool:
+        """Whether the robot can start here without touching anything but the floor."""
+        data = mujoco.MjData(self.model)
+        self._stand(data, x, y)
+        is_robot = self.model.body_rootid[self.model.geom_bodyid] == self.base
+        is_floor = self.model.geom_type == mujoco.mjtGeom.mjGEOM_PLANE
+        return not any(is_robot[first] != is_robot[second] and not (is_floor[first] or is_floor[second])
+                       for first, second in data.contact.geom)
+
+    @property
+    def fallen(self) -> bool:
+        """Whether the body leans more than 60 degrees."""
+        return bool(self.data.xmat[self.base][8] < 0.5)
 
     def move(self, forward: float, left: float, turn: float) -> None:
         """Sets the walking speed (m/s, m/s, rad/s). It holds for the move timeout."""

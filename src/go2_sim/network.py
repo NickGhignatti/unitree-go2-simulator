@@ -51,6 +51,11 @@ class Network:
         self._requests = DataReader(participant, Topic(participant, "rt/api/sport/request", Request),
                                     qos=Qos(Policy.Reliability.BestEffort, Policy.History.KeepLast(10), ROS_FORMAT))
 
+    def connected(self) -> bool:
+        """Whether any other program listens to the robot or can command it."""
+        return bool(self.cloud.get_matched_subscriptions() or self.state.get_matched_subscriptions()
+                    or self._requests.get_matched_publications())
+
     def moves(self) -> list[tuple[float, float, float]]:
         samples = self._requests.take(N=10)
         moves = [parse_move(sample) for sample in samples if isinstance(sample, Request)]
