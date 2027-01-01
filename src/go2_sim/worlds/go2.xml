@@ -40,7 +40,7 @@
     <material name="metal" rgba=".9 .95 .95 1" />
     <material name="black" rgba="0 0 0 1" />
     <material name="white" rgba="1 1 1 1" />
-    <material name="gray" rgba="0.671705 0.692426 0.774270 1" />
+    <material name="gray" rgba="0.12 0.13 0.15 1" />
 
     <mesh file="base_0.obj" />
     <mesh file="base_1.obj" />

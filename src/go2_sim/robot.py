@@ -76,10 +76,14 @@ class Robot:
         expired = self.data.time - self._command_time >= self._move_timeout
         return np.zeros(3) if expired else self._command
 
+    @property
+    def heading(self) -> float:
+        rotation = self.data.xmat[self.base].reshape(3, 3)
+        return math.atan2(rotation[1, 0], rotation[0, 0])
+
     def velocity(self) -> np.ndarray:
         """Speed forward, left (m/s) and turning left (rad/s)."""
-        rotation = self.data.xmat[self.base].reshape(3, 3)
-        heading = math.atan2(rotation[1, 0], rotation[0, 0])
+        heading = self.heading
         x, y = self.data.qvel[:2]
         return np.array([math.cos(heading) * x + math.sin(heading) * y,
                          math.cos(heading) * y - math.sin(heading) * x,

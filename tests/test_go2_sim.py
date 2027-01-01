@@ -8,6 +8,7 @@ import pytest
 from cyclonedds.domain import DomainParticipant
 from cyclonedds.sub import DataReader
 from cyclonedds.topic import Topic
+from viser.transforms import SO3
 
 from go2_sim import lidar as l1
 from go2_sim import viewer as page
@@ -252,15 +253,22 @@ def click(viewer, target):
     """Clicks on a point of the floor from above. Returns the titles of the messages shown."""
     shown = []
     origin = np.array([-2.0, -1.7, 3.0])
+    on_page = SO3(viewer._ground.wxyz) @ np.array([*target, 0.0]) + viewer._ground.position
     viewer._place_robot(SimpleNamespace(
-        ray_origin=tuple(origin), ray_direction=tuple(viewer._ground.position + np.array([*target, 0.0]) - origin),
+        ray_origin=tuple(origin), ray_direction=tuple(on_page - origin),
         client=SimpleNamespace(add_notification=lambda title, *_, **__: shown.append(title))))
     return shown
 
 
 def test_page_places_the_robot_on_a_free_spot(viewer):
-    viewer.show(Robot("two_rooms"))
-    viewer._ground.position = (-1.0, 0.5, 0.0)
+    robot = Robot("two_rooms")
+    viewer.show(robot)
+    robot.data.qpos[:2] = 1.0, -0.5
+    robot.data.qpos[3:7] = math.cos(0.5), 0, 0, math.sin(0.5)  # the camera behind it turns the whole world
+    run(robot, 0.01)
+    viewer._camera.value = "Behind"
+    for _ in range(200):
+        viewer.update(robot)
     click(viewer, (5.0, 0.5))
     assert not viewer.restart.is_set()  # without the button, a click does nothing
     viewer._set_placing(True)
@@ -294,3 +302,42 @@ def test_page_says_what_is_going_on(viewer):
     robot.move(0.5, 0, 0)
     viewer.update_status(robot, connected=True, driver="ROS 2")
     assert "<b>ROS 2</b>" in viewer._status.content
+
+
+@pytest.mark.parametrize(("camera", "heading"), [("Follow", 1.0), ("Above", 1.0), ("Behind", 0.0)])
+def test_camera_keeps_the_robot_in_the_middle(viewer, camera, heading):
+    robot = Robot("two_rooms", start=(5.0, 0.5))
+    viewer.show(robot)
+    robot.data.qpos[:2] = 1.0, -0.5
+    robot.data.qpos[3:7] = math.cos(0.5), 0, 0, math.sin(0.5)
+    run(robot, 0.01)
+    viewer._camera.value = camera
+    for _ in range(200):
+        viewer.update(robot)
+    turned = SO3(viewer._ground.wxyz)
+    middle = turned @ robot.data.qpos[:3] + viewer._ground.position
+    assert middle[:2] == pytest.approx([0, 0], abs=0.01)
+    assert turned.compute_yaw_radians() + robot.heading == pytest.approx(heading, abs=0.02)
+
+
+def test_walls_can_be_cut_at_any_height(viewer):
+    robot = Robot("two_rooms")
+    viewer.show(robot)
+    wall = viewer._server.scene.get_handle_by_name(f"/world/0/{robot.model.geom('wall_west').id}")
+    table = viewer._server.scene.get_handle_by_name(f"/world/0/{robot.model.geom('table_top').id}")
+    for height, table_shown in ((2.7, True), (0.5, False)):
+        viewer._wall_height.value = height
+        viewer.update(robot)
+        assert wall.position[2] + wall.dimensions[2] / 2 == pytest.approx(height)
+        assert wall.position[2] - wall.dimensions[2] / 2 == pytest.approx(0)
+        assert table.visible == table_shown
+
+
+def test_page_draws_the_path(viewer):
+    robot = Robot("two_rooms")
+    viewer.show(robot)
+    for x in (0.0, 0.1, 0.11, 0.3):
+        robot.data.qpos[0] = x
+        viewer.update(robot)
+    path = viewer._server.scene.get_handle_by_name("/world/path").points
+    assert path[:, :, 0] == pytest.approx(np.array([[0.0, 0.1], [0.1, 0.3]]))

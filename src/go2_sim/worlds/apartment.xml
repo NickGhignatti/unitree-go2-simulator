@@ -35,22 +35,22 @@
     <geom class="wood" name="kitchen_table_leg_2" pos="0.35 3.45 0.355" size="0.03 0.03 0.355"/>
     <geom class="wood" name="kitchen_table_leg_3" pos="1.45 2.75 0.355" size="0.03 0.03 0.355"/>
     <geom class="wood" name="kitchen_table_leg_4" pos="1.45 3.45 0.355" size="0.03 0.03 0.355"/>
-    <geom class="wood" name="kitchen_chair_1_seat" pos="0.6 3.8 0.45" size="0.21 0.21 0.015"/>
+    <geom class="fabric" name="kitchen_chair_1_seat" pos="0.6 3.8 0.45" size="0.21 0.21 0.015"/>
     <geom class="wood" name="kitchen_chair_1_leg_1" pos="0.41 3.61 0.217" size="0.015 0.015 0.217"/>
     <geom class="wood" name="kitchen_chair_1_leg_2" pos="0.41 3.99 0.217" size="0.015 0.015 0.217"/>
     <geom class="wood" name="kitchen_chair_1_leg_3" pos="0.79 3.61 0.217" size="0.015 0.015 0.217"/>
     <geom class="wood" name="kitchen_chair_1_leg_4" pos="0.79 3.99 0.217" size="0.015 0.015 0.217"/>
-    <geom class="wood" name="kitchen_chair_1_back" pos="0.6 4 0.7" size="0.21 0.01 0.22"/>
-    <geom class="wood" name="kitchen_chair_2_seat" pos="1.3 2.4 0.45" size="0.21 0.21 0.015"/>
+    <geom class="fabric" name="kitchen_chair_1_back" pos="0.6 4 0.7" size="0.21 0.01 0.22"/>
+    <geom class="fabric" name="kitchen_chair_2_seat" pos="1.3 2.4 0.45" size="0.21 0.21 0.015"/>
     <geom class="wood" name="kitchen_chair_2_leg_1" pos="1.11 2.21 0.217" size="0.015 0.015 0.217"/>
     <geom class="wood" name="kitchen_chair_2_leg_2" pos="1.11 2.59 0.217" size="0.015 0.015 0.217"/>
     <geom class="wood" name="kitchen_chair_2_leg_3" pos="1.49 2.21 0.217" size="0.015 0.015 0.217"/>
     <geom class="wood" name="kitchen_chair_2_leg_4" pos="1.49 2.59 0.217" size="0.015 0.015 0.217"/>
-    <geom class="wood" name="kitchen_chair_2_back" pos="1.3 2.2 0.7" size="0.21 0.01 0.22"/>
-    <geom class="room" name="kitchen_counter" pos="-1.2 3 0.45" size="0.3 1.5 0.45"/>
+    <geom class="fabric" name="kitchen_chair_2_back" pos="1.3 2.2 0.7" size="0.21 0.01 0.22"/>
+    <geom class="metal" name="kitchen_counter" pos="-1.2 3 0.45" size="0.3 1.5 0.45"/>
 
     <!-- bedroom, north middle -->
-    <geom class="wood" name="bed" pos="4 3.75 0.25" size="0.8 1 0.25"/>
+    <geom class="fabric" name="bed" pos="4 3.75 0.25" size="0.8 1 0.25"/>
     <geom class="wood" name="wardrobe" pos="6.1 1.6 1" size="0.3 0.6 1"/>
 
     <!-- study, north east -->
@@ -59,35 +59,35 @@
     <geom class="wood" name="desk_leg_2" pos="9.55 4.35 0.355" size="0.03 0.03 0.355"/>
     <geom class="wood" name="desk_leg_3" pos="10.25 2.85 0.355" size="0.03 0.03 0.355"/>
     <geom class="wood" name="desk_leg_4" pos="10.25 4.35 0.355" size="0.03 0.03 0.355"/>
-    <geom class="wood" name="desk_chair_seat" pos="9.1 3.6 0.45" size="0.21 0.21 0.015"/>
+    <geom class="fabric" name="desk_chair_seat" pos="9.1 3.6 0.45" size="0.21 0.21 0.015"/>
     <geom class="wood" name="desk_chair_leg_1" pos="8.91 3.41 0.217" size="0.015 0.015 0.217"/>
     <geom class="wood" name="desk_chair_leg_2" pos="8.91 3.79 0.217" size="0.015 0.015 0.217"/>
     <geom class="wood" name="desk_chair_leg_3" pos="9.29 3.41 0.217" size="0.015 0.015 0.217"/>
     <geom class="wood" name="desk_chair_leg_4" pos="9.29 3.79 0.217" size="0.015 0.015 0.217"/>
-    <geom class="wood" name="desk_chair_back" pos="8.9 3.6 0.7" size="0.01 0.21 0.22"/>
+    <geom class="fabric" name="desk_chair_back" pos="8.9 3.6 0.7" size="0.01 0.21 0.22"/>
     <geom class="wood" name="bookcase" pos="7.6 4.6 0.9" size="0.8 0.15 0.9"/>
 
     <!-- living room, south west -->
-    <geom class="room" name="sofa" pos="-0.9 -3 0.4" size="0.45 1 0.4"/>
+    <geom class="fabric" name="sofa" pos="-0.9 -3 0.4" size="0.45 1 0.4"/>
     <geom class="wood" name="coffee_table_top" pos="0.6 -3 0.73" size="0.5 0.3 0.02"/>
     <geom class="wood" name="coffee_table_leg_1" pos="0.15 -3.25 0.355" size="0.03 0.03 0.355"/>
     <geom class="wood" name="coffee_table_leg_2" pos="0.15 -2.75 0.355" size="0.03 0.03 0.355"/>
     <geom class="wood" name="coffee_table_leg_3" pos="1.05 -3.25 0.355" size="0.03 0.03 0.355"/>
     <geom class="wood" name="coffee_table_leg_4" pos="1.05 -2.75 0.355" size="0.03 0.03 0.355"/>
-    <geom class="wood" name="cabinet" pos="2 -4.55 0.4" size="0.9 0.2 0.4"/>
-    <geom class="wood" name="armchair_seat" pos="3.5 -2 0.45" size="0.21 0.21 0.015"/>
+    <geom class="metal" name="cabinet" pos="2 -4.55 0.4" size="0.9 0.2 0.4"/>
+    <geom class="fabric" name="armchair_seat" pos="3.5 -2 0.45" size="0.21 0.21 0.015"/>
     <geom class="wood" name="armchair_leg_1" pos="3.31 -2.19 0.217" size="0.015 0.015 0.217"/>
     <geom class="wood" name="armchair_leg_2" pos="3.31 -1.81 0.217" size="0.015 0.015 0.217"/>
     <geom class="wood" name="armchair_leg_3" pos="3.69 -2.19 0.217" size="0.015 0.015 0.217"/>
     <geom class="wood" name="armchair_leg_4" pos="3.69 -1.81 0.217" size="0.015 0.015 0.217"/>
-    <geom class="wood" name="armchair_back" pos="3.7 -2 0.7" size="0.01 0.21 0.22"/>
+    <geom class="fabric" name="armchair_back" pos="3.7 -2 0.7" size="0.01 0.21 0.22"/>
 
     <!-- bathroom, south middle -->
-    <geom class="room" name="bathtub" pos="5.75 -4.35 0.3" size="0.85 0.4 0.3"/>
-    <geom class="room" name="washbasin" pos="6.7 -2.4 0.4" size="0.25 0.3 0.4"/>
+    <geom class="ceramic" name="bathtub" pos="5.75 -4.35 0.3" size="0.85 0.4 0.3"/>
+    <geom class="ceramic" name="washbasin" pos="6.7 -2.4 0.4" size="0.25 0.3 0.4"/>
 
     <!-- guest room, south east -->
-    <geom class="wood" name="guest_bed" pos="9.9 -3.6 0.25" size="0.6 1 0.25"/>
+    <geom class="fabric" name="guest_bed" pos="9.9 -3.6 0.25" size="0.6 1 0.25"/>
     <geom class="wood" name="guest_shelf" pos="7.3 -3 0.9" size="0.2 0.6 0.9"/>
   </worldbody>
 </mujoco>

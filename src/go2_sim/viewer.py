@@ -1,6 +1,7 @@
 """The page in the browser: shows the robot, its world and what the lidar sees, and drives the robot by hand."""
 
 import logging
+import math
 import threading
 import time
 import webbrowser
@@ -8,16 +9,25 @@ import webbrowser
 import mujoco
 import numpy as np
 import viser
+from viser.transforms import SO3
 
 from go2_sim import lidar
 from go2_sim.robot import Robot
 
-BACKGROUND = (20, 20, 20)  # viser's own in dark mode; the fog must match it
+BACKGROUND = (255, 255, 255)  # viser's own in light mode; the fog must match it
 ACCENT = (56, 132, 255)
-CUT_HEIGHT = 0.8  # walls are drawn up to here, so that the rooms can be seen from above
 CLOUDS_SHOWN = 12
-HEIGHT_COLORS = np.array([[52, 66, 120], [0, 190, 255], [150, 255, 200]])  # lidar points at 0, 0.6 and 2.7 m
+HEIGHT_COLORS = np.array([[110, 125, 215], [200, 50, 130], [255, 140, 30]])  # lidar points at 0, 0.6 and 2.7 m
 FOLLOW_SHARE = 0.08  # part of the distance to the robot covered in each frame, to hide the sway of its steps
+PATH_STEP = 0.05
+MAX_PATH_POINTS = 4000
+# where the camera goes and what it looks at, with the robot at the origin; Free leaves it where it is
+CAMERAS = {
+    "Follow": ((-2.0, -1.7, 3.0), (0.4, 0.0, 0.2)),
+    "Behind": ((-1.7, 0.0, 2.1), (0.5, 0.0, 0.1)),
+    "Above": ((-0.01, 0.0, 9.0), (0.0, 0.0, 0.0)),
+    "Free": None,
+}
 
 # as they lie on the keyboard: name, key, icon, share of the chosen speed forward, left and turning left
 DIRECTIONS = [
@@ -34,7 +44,7 @@ SLOW_SHOWN = 3.0  # seconds
 
 STYLE = """<style>
   .status { display: grid; grid-template-columns: 1fr 1fr; gap: .5em; margin: .25em .75em .75em }
-  .status div { padding: .5em .7em; border-radius: .5em; background: #ffffff0d; font-size: .75em; opacity: .9 }
+  .status div { padding: .5em .7em; border-radius: .5em; background: #8888881f; font-size: .75em; opacity: .9 }
   .status b { display: block; font-size: 1.35em; font-weight: 500; font-variant-numeric: tabular-nums }
   .status .wide { grid-column: 1 / -1 }
   .status .good { background: #2fb34433 } .status .warning { background: #f59f0040 } .status .bad { background: #e0313166 }
@@ -75,12 +85,11 @@ class Viewer:
         scene = self._server.scene
         scene.configure_fog(12, 40, color=BACKGROUND)
         scene.configure_environment_map("studio", environment_intensity=0.5)
-        self._server.initial_camera.position = (-2.0, -1.7, 3.0)
-        self._server.initial_camera.look_at = (0.4, 0.0, 0.2)
+        self._server.initial_camera.position, self._server.initial_camera.look_at = CAMERAS["Follow"]
 
     def _set_up_panel(self, worlds: list[str], world: str) -> None:
         gui = self._server.gui
-        gui.configure_theme(dark_mode=True, show_logo=False, show_share_button=False, brand_color=ACCENT)
+        gui.configure_theme(dark_mode=False, show_logo=False, show_share_button=False, brand_color=ACCENT)
         gui.set_panel_label("Go2 simulator")
         gui.add_html(STYLE)
         self._status = gui.add_html("")
@@ -95,15 +104,25 @@ class Viewer:
         self._server.scene.on_click()(self._place_robot)
         with gui.add_folder("Drive"):
             self._speed = gui.add_slider("Speed (m/s)", min=0.1, max=1.0, step=0.1, initial_value=0.5)
-            gui.add_html('<div class="pad hint">Hold a button, or its key on the keyboard</div>')
+            gui.add_html('<div class="pad hint">Hold a button, or its key. If keys do nothing, click on the scene</div>')
             for name, key, icon, direction in DIRECTIONS:
                 gui.add_button(key, icon=icon, color="gray").on_hold(
                     lambda _, direction=direction: self.drive(direction, BUTTON_HOLD))
                 gui.add_command(name, hotkey=key, icon=icon).on_trigger(
                     lambda _, direction=direction: self.drive(direction, KEY_HOLD))
         with gui.add_folder("View"):
-            self._follow = gui.add_checkbox("Follow robot", True)
+            # not a dropdown: it would keep the focus, and the driving keys would type in it
+            self._camera = gui.add_button_group("Camera", list(CAMERAS))
+            self._camera.on_click(lambda _: self._move_cameras())
+            self._wall_height = gui.add_slider("Wall height (m)", min=0.2, max=2.7, step=0.1, initial_value=0.8)
             self._show_lidar = gui.add_checkbox("Lidar points", True)
+            self._show_path = gui.add_checkbox("Path", True)
+
+    def _move_cameras(self) -> None:
+        if (view := CAMERAS[self._camera.value]) is None:
+            return
+        for camera in (self._server.initial_camera, *(client.camera for client in self._server.get_clients().values())):
+            camera.position, camera.look_at = view
 
     def _set_paused(self, paused: bool) -> None:
         self.paused = paused
@@ -118,7 +137,8 @@ class Viewer:
         if not self._placing or click.ray_direction[2] >= 0:
             return
         origin, direction = np.array(click.ray_origin), np.array(click.ray_direction)
-        x, y, _ = origin - direction * origin[2] / direction[2] - self._ground.position
+        on_page = origin - direction * origin[2] / direction[2]
+        x, y, _ = SO3(self._ground.wxyz).inverse() @ (on_page - self._ground.position)
         if self._robot.fits_at(x, y):
             self._set_placing(False)
             self._restart_at((float(x), float(y)))
@@ -154,12 +174,16 @@ class Viewer:
             # the world moves under the camera, so following the robot never fights with the user's mouse
             self._ground = scene.add_frame("/world", show_axes=False)
             scene.add_grid("/world/floor", infinite_grid=True, cell_size=0.5, section_size=1.0, fade_distance=40,
-                           cell_color=(42, 42, 46), section_color=(58, 58, 64), plane_color=(28, 28, 31),
+                           cell_color=(204, 207, 213), section_color=(192, 196, 203), plane_color=(214, 217, 222),
                            plane_opacity=1.0, shadow_opacity=0.5)
             self._lidar = scene.add_frame("/world/lidar", show_axes=False)
             self._bodies = [scene.add_frame(f"/world/{body}", show_axes=False) for body in range(model.nbody)]
+            self._boxes: list[tuple[viser.BoxHandle, float, float]] = []
             for geom in range(model.ngeom):
                 self._add_geom(model, geom)
+            self._cut_walls()
+        self._center, self._turn = robot.data.qpos[:2].copy(), 0.0
+        self._path = [robot.data.qpos[:2].copy()]
         self._cloud_count = 0
 
     def _add_geom(self, model: mujoco.MjModel, geom: int) -> None:
@@ -184,22 +208,48 @@ class Viewer:
             ends = size[0] if shape == mujoco.mjtGeom.mjGEOM_CAPSULE else 0
             scene.add_cylinder(name, radius=size[0], height=2 * (size[1] + ends), position=position, **look)
         elif shape == mujoco.mjtGeom.mjGEOM_BOX:
+            box = scene.add_box(name, dimensions=tuple(2 * size), position=position, **look)
             # a tilted box cannot be cut by making it shorter
             if model.geom_bodyid[geom] == 0 and np.allclose(model.geom_quat[geom][1:3], 0):
-                bottom, top = position[2] - size[2], min(position[2] + size[2], CUT_HEIGHT)
-                if bottom >= top:
-                    return
-                position[2], size[2] = (bottom + top) / 2, (top - bottom) / 2
-            scene.add_box(name, dimensions=tuple(2 * size), position=position, **look)
+                self._boxes.append((box, position[2] - size[2], position[2] + size[2]))
+
+    def _cut_walls(self) -> None:
+        """Draws the boxes only up to the chosen height, so that the rooms can be seen from above."""
+        self._cut_height = self._wall_height.value
+        for box, bottom, full_top in self._boxes:
+            top = min(full_top, self._cut_height)
+            box.visible = bottom < top
+            if box.visible:
+                box.position = (*box.position[:2], (bottom + top) / 2)
+                box.dimensions = (*box.dimensions[:2], top - bottom)
 
     def update(self, robot: Robot) -> None:
         with self._server.atomic():
             for body, frame in enumerate(self._bodies):
                 frame.position, frame.wxyz = robot.data.xpos[body], robot.data.xquat[body]
             self._lidar.visible = self._show_lidar.value
-            if self._follow.value:
-                target = np.array([-robot.data.qpos[0], -robot.data.qpos[1], 0.0])
-                self._ground.position = self._ground.position + FOLLOW_SHARE * (target - self._ground.position)
+            if self._wall_height.value != self._cut_height:
+                self._cut_walls()
+            self._update_path(robot)
+            if self._camera.value != "Free":
+                self._follow(robot)
+
+    def _follow(self, robot: Robot) -> None:
+        self._center += FOLLOW_SHARE * (robot.data.qpos[:2] - self._center)
+        heading = robot.heading if self._camera.value == "Behind" else 0.0
+        self._turn += FOLLOW_SHARE * math.remainder(heading - self._turn, math.tau)
+        turn = SO3.from_z_radians(-self._turn)
+        self._ground.wxyz, self._ground.position = turn.wxyz, -(turn @ np.array([*self._center, 0.0]))
+
+    def _update_path(self, robot: Robot) -> None:
+        position = robot.data.qpos[:2].copy()
+        if np.linalg.norm(position - self._path[-1]) >= PATH_STEP:
+            self._path = [*self._path[1 - MAX_PATH_POINTS:], position]
+            points = np.pad(self._path, ((0, 0), (0, 1)), constant_values=0.015)
+            self._server.scene.add_line_segments("/world/path", np.stack([points[:-1], points[1:]], axis=1),
+                                                 colors=ACCENT, thickness=0.03, visible=self._show_path.value)
+        if (path := self._server.scene.get_handle_by_name("/world/path")) is not None:
+            path.visible = self._show_path.value
 
     def update_cloud(self, robot: Robot, points: np.ndarray) -> None:
         """Adds a lidar cloud to the last ones on the page."""
@@ -234,7 +284,6 @@ class Viewer:
             ("Driven by", driver if moving else "Nobody", ""),
             ("Speed", f"{robot.velocity()[0]:z.2f} m/s", ""),
             ("Position", f"{x:z.1f}, {y:z.1f} m", ""),
-            ("Move x / y / turn", " / ".join(f"{speed:z.1f}" for speed in robot.command) if moving else "none", "wide"),
         ]
         self._status.content = '<div class="status">' + "".join(
             f'<div class="{look}">{name}<b>{value}</b></div>' for name, value, look in tiles) + "</div>"

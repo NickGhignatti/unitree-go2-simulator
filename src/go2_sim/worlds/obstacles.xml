@@ -21,22 +21,22 @@
     <geom class="room" name="gap_60_2" pos="8 2.15 1.35" size="0.05 0.85 1.35"/>
 
     <!-- between the walls: chairs, boxes low enough to trip on, a bar at body height -->
-    <geom class="wood" name="chair_1_seat" pos="3.2 0.3 0.45" size="0.21 0.21 0.015"/>
+    <geom class="fabric" name="chair_1_seat" pos="3.2 0.3 0.45" size="0.21 0.21 0.015"/>
     <geom class="wood" name="chair_1_leg_1" pos="3.01 0.11 0.217" size="0.015 0.015 0.217"/>
     <geom class="wood" name="chair_1_leg_2" pos="3.01 0.49 0.217" size="0.015 0.015 0.217"/>
     <geom class="wood" name="chair_1_leg_3" pos="3.39 0.11 0.217" size="0.015 0.015 0.217"/>
     <geom class="wood" name="chair_1_leg_4" pos="3.39 0.49 0.217" size="0.015 0.015 0.217"/>
-    <geom class="wood" name="chair_1_back" pos="3.2 0.5 0.7" size="0.21 0.01 0.22"/>
-    <geom class="wood" name="chair_2_seat" pos="3.7 -0.9 0.45" size="0.21 0.21 0.015"/>
+    <geom class="fabric" name="chair_1_back" pos="3.2 0.5 0.7" size="0.21 0.01 0.22"/>
+    <geom class="fabric" name="chair_2_seat" pos="3.7 -0.9 0.45" size="0.21 0.21 0.015"/>
     <geom class="wood" name="chair_2_leg_1" pos="3.51 -1.09 0.217" size="0.015 0.015 0.217"/>
     <geom class="wood" name="chair_2_leg_2" pos="3.51 -0.71 0.217" size="0.015 0.015 0.217"/>
     <geom class="wood" name="chair_2_leg_3" pos="3.89 -1.09 0.217" size="0.015 0.015 0.217"/>
     <geom class="wood" name="chair_2_leg_4" pos="3.89 -0.71 0.217" size="0.015 0.015 0.217"/>
-    <geom class="wood" name="chair_2_back" pos="3.9 -0.9 0.7" size="0.01 0.21 0.22"/>
-    <geom class="wood" name="low_box_1" pos="3.4 2 0.04" size="0.2 0.3 0.04"/>
-    <geom class="wood" name="low_box_2" pos="6.2 -1.6 0.05" size="0.15 0.4 0.05"/>
-    <geom class="wood" name="hanging_bar" pos="6.6 1.4 0.4" size="0.03 1.4 0.03"/>
-    <geom class="wood" name="crate" pos="5.9 -0.2 0.25" size="0.25 0.25 0.25"/>
+    <geom class="fabric" name="chair_2_back" pos="3.9 -0.9 0.7" size="0.01 0.21 0.22"/>
+    <geom class="cardboard" name="low_box_1" pos="3.4 2 0.04" size="0.2 0.3 0.04"/>
+    <geom class="cardboard" name="low_box_2" pos="6.2 -1.6 0.05" size="0.15 0.4 0.05"/>
+    <geom class="metal" name="hanging_bar" pos="6.6 1.4 0.4" size="0.03 1.4 0.03"/>
+    <geom class="cardboard" name="crate" pos="5.9 -0.2 0.25" size="0.25 0.25 0.25"/>
 
     <!-- dead end: a U open towards the robot -->
     <geom class="room" name="trap_back" pos="11 0 0.5" size="0.05 1 0.5"/>

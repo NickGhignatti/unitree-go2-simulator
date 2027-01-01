@@ -23,8 +23,9 @@ python3 -m venv .venv
 ![The page: the robot walks in the apartment while the lidar draws the walls](docs/page.webp)
 
 On the page you can drive the robot, change world, pause and restart. Hold a button, or its key: `I` `K`
-forward and back, `J` `L` turn, `U` `O` slide sideways. `P` pauses. Drag to look around, scroll to zoom. The walls are
-drawn only up to 0.8 m, so that you can see into the rooms; the robot and the lidar meet them at full height.
+forward and back, `J` `L` turn, `U` `O` slide sideways. `P` pauses. Drag to look around, scroll to zoom. `Camera`
+follows the robot, stays behind it, looks from above or stays still. The walls are drawn only up to `Wall height`, so
+that you can see into the rooms; the robot and the lidar meet them at full height.
 
 The top of the panel tells whether a ROS 2 node is connected, who drives the robot, and if the robot has fallen or the
 computer is too slow. To start from another spot, press `Place robot` and click on the floor.
@@ -70,8 +71,10 @@ the next command, only in simulation, run `go2-sim --move-timeout inf`.
 | `office` | A ring of bare corridors, a dead end, a glass wall the lidar cannot see. Point-LIO drifts here |
 | `obstacles` | Gaps of 0.9, 0.7 and 0.6 m, chairs, low boxes, a hanging bar, a U-shaped trap |
 
-A world is a MuJoCo XML file in `src/go2_sim/worlds`; copy one to make another. The robot starts at
-x 0, y 0, facing +x. Use the classes `room` and `wood` for what the lidar sees and `glass` for what it does not. The page draws boxes only.
+A world is a MuJoCo XML file. To make your own, copy one from `src/go2_sim/worlds` to any folder, keep its two `include`
+lines, and run `go2-sim --world path/to/mine.xml`. The robot starts at x 0, y 0, facing +x. The lidar does not see the class
+`glass`; it sees the others (`room`, `wood`, `fabric`, `ceramic`, `metal`, `cardboard`, `plant`), which differ only in
+colour. For a shape without a class, set `group="1"`, or the lidar misses it. The page does not draw ellipsoids.
 
 ## How real is the lidar
 
